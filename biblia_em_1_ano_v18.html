@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bíblia em 1 Ano</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #ecf0f1;
+            --accent: #3498db;
+            --success: #27ae60;
+            --text: #333;
+            --border: #ddd;
+            --paper-bg: #fff;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+        }
+        header {
+            text-align: center;
+            padding: 20px;
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        .header-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .header-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+        .header-btn:hover { background: rgba(255,255,255,0.3); }
+        .header-btn.danger { background: rgba(231, 76, 60, 0.4); }
+        .header-btn.pdf { background: var(--success); }
+
+        .container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 0 20px;
+            display: flex;
+            gap: 20px;
+        }
+        .main-content { flex: 1; }
+        .months-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .month-card {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            border: 1px solid var(--border);
+        }
+        .month-title {
+            font-size: 1.4rem;
+            color: var(--primary);
+            border-bottom: 2px solid var(--accent);
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .reading-item {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+            border-left: 5px solid transparent;
+            margin-bottom: 2px;
+            border-radius: 4px;
+        }
+        .reading-item.completed {
+            background: #e8f5e9 !important;
+            text-decoration: line-through;
+            color: #777;
+            border-left-color: var(--success) !important;
+        }
+        .day-num { font-weight: bold; width: 30px; color: var(--accent); }
+        .reading-content { flex-grow: 1; font-size: 0.9rem; font-weight: 500; }
+        .note-btn { background: none; border: none; cursor: pointer; font-size: 1.1rem; color: #95a5a6; }
+        .note-btn.has-note { color: #f39c12; }
+
+        /* Sidebar Notes */
+        #notesSidebar {
+            width: 280px;
+            position: sticky;
+            top: 130px;
+            height: calc(100vh - 150px);
+            overflow-y: auto;
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+        .note-balloon {
+            padding: 10px;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            border: 1px solid rgba(0,0,0,0.05);
+            cursor: pointer;
+            margin-bottom: 10px;
+            font-size: 0.85rem;
+        }
+
+        /* Modal */
+        #noteModal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0; top: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.4);
+            backdrop-filter: blur(3px);
+        }
+        .modal-content {
+            background-color: #fff;
+            margin: 5vh auto;
+            padding: 10px;
+            border-radius: 20px;
+            width: 85%;
+            max-width: 850px;
+            height: 85vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            border: 8px solid #eee;
+        }
+        .modal-page {
+            background-color: var(--paper-bg);
+            flex: 1;
+            border-radius: 12px;
+            padding: 25px 35px;
+            overflow-y: auto;
+        }
+        #editor { flex: 1; outline: none; font-size: 1.05rem; line-height: 1.6; min-height: 250px; }
+
+        /* Synonym Balloon */
+        #synonymBalloon {
+            display: none;
+            position: absolute;
+            z-index: 3000;
+            background: #fff;
+            border: 1px solid var(--accent);
+            border-radius: 8px;
+            padding: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            max-width: 250px;
+        }
+        .synonym-option {
+            background: #f1f8e9;
+            color: #2e7d32;
+            padding: 4px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 2px;
+            display: inline-block;
+            font-size: 0.85rem;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px; right: 15px;
+            background: #eee; width: 30px; height: 30px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; font-weight: bold;
+        }
+
+        /* PDF Export Area (Hidden) */
+        #pdfExportArea {
+            display: none;
+            padding: 40px;
+            background: white;
+            color: black;
+        }
+        .pdf-note {
+            margin-bottom: 30px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Bíblia em 1 Ano</h1>
+    <div class="header-controls">
+        <div id="overallProgress" style="font-size: 0.85rem; color: #eee; margin-right: 10px;">Carregando...</div>
+        <button class="header-btn pdf" onclick="exportNotesToPDF()">📥 Exportar Notas para PDF</button>
+        <button class="header-btn danger" onclick="resetPlanToToday()">🔄 Reiniciar em Hoje</button>
+    </div>
+</header>
+
+<div class="container">
+    <div class="main-content">
+        <div class="months-grid" id="monthsGrid"></div>
+    </div>
+    <aside id="notesSidebar">
+        <div style="font-weight: bold; text-align: center; padding: 10px; border-bottom: 1px solid #eee; font-size: 0.9rem;">Minhas Notas</div>
+        <div id="balloonsContainer"></div>
+    </aside>
+</div>
+
+<!-- Modal de Notas -->
+<div id="noteModal">
+    <div class="modal-content" id="notebookCover">
+        <div class="modal-close" onclick="closeModal()">✕</div>
+        <div class="modal-page">
+            <div id="modalRefDisplay" style="font-weight: bold; color: var(--accent); font-size: 0.85rem; margin-bottom: 5px;"></div>
+            <input type="text" id="noteTitleInput" placeholder="Título da Reflexão..." style="width: 100%; font-size: 1.3rem; border: none; outline: none; background: transparent; font-weight: bold; margin-bottom: 10px;">
+            <div id="editor" contenteditable="true" spellcheck="true" lang="pt-BR"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Balão de Sinônimos -->
+<div id="synonymBalloon">
+    <div style="font-size: 0.65rem; color: #888; margin-bottom: 4px; font-weight: bold;">SINÔNIMOS:</div>
+    <div id="synonymOptions"></div>
+</div>
+
+<!-- Área de Exportação PDF -->
+<div id="pdfExportArea">
+    <h1 style="text-align: center; border-bottom: 2px solid #2c3e50; padding-bottom: 10px;">Bíblia em 1 Ano - Minhas Reflexões</h1>
+    <p style="text-align: center; color: #666;" id="pdfDate"></p>
+    <div id="pdfContent"></div>
+</div>
+
+<script>
+    const bookColors = {
+        "Gn": { bg: "#f1f8e9", border: "#81c784" }, "Êx": { bg: "#e3f2fd", border: "#64b5f6" },
+        "Lv": { bg: "#fff3e0", border: "#ffb74d" }, "Nm": { bg: "#f3e5f5", border: "#ba68c8" },
+        "Dt": { bg: "#fce4ec", border: "#f06292" }, "Js": { bg: "#e0f2f1", border: "#4db6ac" },
+        "Sl": { bg: "#e8eaf6", border: "#7986cb" }, "Mt": { bg: "#fff9c4", border: "#ffd54f" },
+        "Ap": { bg: "#ffebee", border: "#ef5350" }
+    };
+
+    const initialBibleData = [
+        { month: "Maio", startDay: 3, readings: ["Gn 1 - 5", "Gn 6 - 10", "Gn 11 - 15", "Gn 16 - 20", "Gn 21 - 25", "Gn 26 - 30", "Gn 31 - 35", "Gn 36 - 40", "Gn 41 - 45", "Gn 46 - 50", "Êx 1 - 5", "Êx 6 - 10", "Êx 11 - 15", "Êx 16 - 20", "Êx 21 - 25", "Êx 26 - 30", "Êx 31 - 35", "Êx 36 - 40", "Lv 1 - 5", "Lv 6 - 10", "Lv 11 - 15", "Lv 16 - 20", "Lv 21 - 25", "Lv 26 - Nm 3", "Nm 4 - 8", "Nm 9 - 13", "Nm 14 - 18", "Nm 19 - 23", "Nm 24 - 28"] },
+        { month: "Junho", startDay: 1, readings: ["Nm 29 - 33", "Nm 34 - Dt 2", "Dt 3 - 7", "Dt 8 - 12", "Dt 13 - 17", "Dt 18 - 22", "Dt 23 - 27", "Dt 28 - 32", "Dt 33 - Js 3", "Js 4 - 8", "Js 9 - 13", "Js 14 - 18", "Js 19 - 23", "Js 24 - Jz 4", "Jz 5 - 9", "Jz 10 - 14", "Jz 15 - 19", "Jz 20 - Rt 3", "Rt 4 - 1Sm 4", "1Sm 5 - 9", "1Sm 10 - 14", "1Sm 15 - 19", "1Sm 20 - 24", "1Sm 25 - 29", "1Sm 30 - 2Sm 3", "2Sm 4 - 8", "2Sm 9 - 13", "2Sm 14 - 18", "2Sm 19 - 23", "2Sm 24 - 1Rs 4"] },
+        { month: "Julho", startDay: 1, readings: ["1Rs 5 - 9", "1Rs 10 - 14", "1Rs 15 - 19", "1Rs 20 - 2Rs 2", "2Rs 3 - 7", "2Rs 8 - 12", "2Rs 13 - 17", "2Rs 18 - 22", "2Rs 23 - 1Cr 2", "1Cr 3 - 7", "1Cr 8 - 12", "1Cr 13 - 17", "1Cr 18 - 22", "1Cr 23 - 27", "1Cr 28 - 2Cr 3", "2Cr 4 - 8", "2Cr 9 - 13", "2Cr 14 - 18", "2Cr 19 - 23", "2Cr 24 - 28", "2Cr 29 - 33", "2Cr 34 - Ed 2", "Ed 3 - 7", "Ed 8 - Ne 2", "Ne 3 - 7", "Ne 8 - 12", "Ne 13 - Et 4", "Et 5 - 9", "Et 10 - Jó 4", "Jó 5 - 9", "Jó 10 - 14"] },
+        { month: "Agosto", startDay: 1, readings: ["Jó 15 - 19", "Jó 20 - 24", "Jó 25 - 29", "Jó 30 - 34", "Jó 35 - 39", "Jó 40 - Sl 2", "Sl 3 - 7", "Sl 8 - 12", "Sl 13 - 17", "Sl 18 - 22", "Sl 23 - 27", "Sl 28 - 32", "Sl 33 - 37", "Sl 38 - 42", "Sl 43 - 47", "Sl 48 - 52", "Sl 53 - 57", "Sl 58 - 62", "Sl 63 - 67", "Sl 68 - 72", "Sl 73 - 77", "Sl 78 - 82", "Sl 83 - 87", "Sl 88 - 92", "Sl 93 - 97", "Sl 98 - 102", "Sl 103 - 107", "Sl 108 - 112", "Sl 113 - 117", "Sl 118 - 122", "Sl 123 - 127"] },
+        { month: "Setembro", startDay: 1, readings: ["Sl 128 - 132", "Sl 133 - 137", "Sl 138 - 142", "Sl 143 - 147", "Sl 148 - Pv 2", "Pv 3 - 7", "Pv 8 - 12", "Pv 13 - 17", "Pv 18 - 22", "Pv 23 - 27", "Pv 28 - Ec 1", "Ec 2 - 6", "Ec 7 - 11", "Ec 12 - Ct 4", "Ct 5 - Is 1", "Is 2 - 6", "Is 7 - 11", "Is 12 - 16", "Is 17 - 21", "Is 22 - 26", "Is 27 - 31", "Is 32 - 36", "Is 37 - 41", "Is 42 - 46", "Is 47 - 51", "Is 52 - 56", "Is 57 - 61", "Is 62 - 66", "Jr 1 - 5", "Jr 6 - 10"] },
+        { month: "Outubro", startDay: 1, readings: ["Jr 11 - 15", "Jr 16 - 20", "Jr 21 - 25", "Jr 26 - 30", "Jr 31 - 35", "Jr 36 - 40", "Jr 41 - 45", "Jr 46 - 50", "Jr 51 - Lm 3", "Lm 4 - Ez 3", "Ez 4 - 8", "Ez 9 - 13", "Ez 14 - 18", "Ez 19 - 23", "Ez 24 - 28", "Ez 29 - 33", "Ez 34 - 38", "Ez 39 - 43", "Ez 44 - 48", "Dn 1 - 5", "Dn 6 - 10", "Dn 11 - Os 3", "Os 4 - 8", "Os 9 - 13", "Os 14 - Am 1", "Am 2 - 6", "Am 7 - Jn 1", "Jn 2 - Mq 2", "Mq 3 - 7", "Na 1 - Hc 2", "Hc 3 - Ag 1"] },
+        { month: "Novembro", startDay: 1, readings: ["Ag 2 - Zc 4", "Zc 5 - 9", "Zc 10 - 14", "Ml 1 - Mt 1", "Mt 2 - 6", "Mt 7 - 11", "Mt 12 - 16", "Mt 17 - 21", "Mt 22 - 26", "Mt 27 - Mc 3", "Mc 4 - 8", "Mc 9 - 13", "Mc 14 - Lc 2", "Lc 3 - 7", "Lc 8 - 12", "Lc 13 - 17", "Lc 18 - 22", "Lc 23 - Jo 3", "Jo 4 - 8", "Jo 9 - 13", "Jo 14 - 18", "Jo 19 - At 2", "At 3 - 7", "At 8 - 12", "At 13 - 17", "At 18 - 22", "At 23 - 27", "At 28 - Rm 4", "Rm 5 - 9", "Rm 10 - 14"] },
+        { month: "Dezembro", startDay: 1, readings: ["Rm 15 - 1Co 3", "1Co 4 - 8", "1Co 9 - 13", "1Co 14 - 2Co 2", "2Co 3 - 7", "2Co 8 - 11", "2Co 12 - Gl 2", "Gl 3 - 6", "Ef 1 - 4", "Ef 5 - Fp 2", "Fp 3 - Cl 2", "Cl 3 - 1Ts 2", "1Ts 3 - 2Ts 1", "2Ts 2 - 1Tm 2", "1Tm 3 - 6", "2Tm 1 - 4", "Tt 1 - Fm 1", "Hb 1 - 4", "Hb 5 - 8", "Hb 9 - 12", "Hb 13 - Tg 3", "Tg 4 - 1Pe 2", "1Pe 3 - 2Pe 1", "2Pe 2 - 1Jo 2", "1Jo 3 - 2Jo 1", "3Jo 1 - Ap 2", "Ap 3 - 6", "Ap 7 - 10", "Ap 11 - 14", "Ap 15 - 18", "Ap 19 - 22"] }
+    ];
+
+    let state = JSON.parse(localStorage.getItem('bibliaEm1AnoState')) || { 
+        completed: {}, 
+        notes: {}, 
+        startDate: null
+    };
+    
+    let currentEditingKey = null;
+
+    function saveState() {
+        localStorage.setItem('bibliaEm1AnoState', JSON.stringify(state));
+        updateProgress();
+        renderBalloons();
+    }
+
+    function updateProgress() {
+        const total = initialBibleData.reduce((acc, m) => acc + m.readings.length, 0);
+        const completed = Object.keys(state.completed).length;
+        document.getElementById('overallProgress').innerText = `Progresso: ${Math.round((completed/total)*100)}% (${completed} de ${total})`;
+    }
+
+    function resetPlanToToday() {
+        if (confirm("Deseja reiniciar a leitura a partir de HOJE? Suas notas serão preservadas, mas o progresso de leitura será zerado e as datas ajustadas.")) {
+            state.completed = {};
+            state.startDate = new Date().toISOString();
+            saveState();
+            render();
+            alert("Plano reiniciado com sucesso!");
+        }
+    }
+
+    function exportNotesToPDF() {
+        const pdfArea = document.getElementById('pdfExportArea');
+        const pdfContent = document.getElementById('pdfContent');
+        const pdfDate = document.getElementById('pdfDate');
+        pdfContent.innerHTML = '';
+        pdfDate.innerText = `Gerado em: ${new Date().toLocaleString('pt-BR')}`;
+        
+        const notes = Object.entries(state.notes).sort();
+        if (notes.length === 0) return alert("Sem notas para exportar.");
+
+        notes.forEach(([key, note]) => {
+            if (note.title || note.text) {
+                const div = document.createElement('div');
+                div.className = 'pdf-note';
+                div.innerHTML = `<h2 style="color: #3498db;">${key} - ${note.title || 'Sem título'}</h2><div>${note.text || ''}</div>`;
+                pdfContent.appendChild(div);
+            }
+        });
+
+        pdfArea.style.display = 'block';
+        html2pdf().set({ margin: 1, filename: 'Reflexoes_Biblia_em_1_Ano.pdf' }).from(pdfArea).save().then(() => {
+            pdfArea.style.display = 'none';
+        });
+    }
+
+    // Balloon Logic
+    const editor = document.getElementById('editor');
+    const balloon = document.getElementById('synonymBalloon');
+    const options = document.getElementById('synonymOptions');
+
+    editor.onmouseup = async function(e) {
+        const sel = window.getSelection();
+        const text = sel.toString().trim();
+        if (text && text.length > 1 && !text.includes(' ')) {
+            const rect = sel.getRangeAt(0).getBoundingClientRect();
+            balloon.style.display = 'block';
+            balloon.style.top = (rect.top + window.scrollY - 60) + 'px';
+            balloon.style.left = (rect.left + window.scrollX + (rect.width/2) - 100) + 'px';
+            options.innerHTML = '...';
+            try {
+                const res = await fetch(`https://api.datamuse.com/words?rel_syn=${text}&v=pt`);
+                const data = await res.json();
+                options.innerHTML = '';
+                if (data.length === 0) options.innerHTML = 'Sem sinônimos.';
+                data.slice(0, 4).forEach(item => {
+                    const s = document.createElement('span');
+                    s.className = 'synonym-option';
+                    s.innerText = item.word;
+                    s.onclick = () => {
+                        document.execCommand('insertText', false, item.word);
+                        saveState();
+                        balloon.style.display = 'none';
+                    };
+                    options.appendChild(s);
+                });
+            } catch (e) { balloon.style.display = 'none'; }
+        } else { balloon.style.display = 'none'; }
+    };
+
+    function openNote(key, ref) {
+        currentEditingKey = key;
+        const note = state.notes[key] || { title: '', text: '' };
+        document.getElementById('modalRefDisplay').innerText = `Leitura: ${ref}`;
+        document.getElementById('noteTitleInput').value = note.title;
+        document.getElementById('editor').innerHTML = note.text;
+        document.getElementById('noteModal').style.display = 'block';
+        const style = bookColors[ref.split(' ')[0]] || { border: '#eee' };
+        document.getElementById('notebookCover').style.borderColor = style.border;
+    }
+
+    function closeModal() {
+        if (currentEditingKey) {
+            state.notes[currentEditingKey] = {
+                title: document.getElementById('noteTitleInput').value,
+                text: document.getElementById('editor').innerHTML
+            };
+            saveState();
+        }
+        document.getElementById('noteModal').style.display = 'none';
+    }
+
+    function renderBalloons() {
+        const container = document.getElementById('balloonsContainer');
+        container.innerHTML = '';
+        Object.entries(state.notes).forEach(([key, note]) => {
+            if (note.title || note.text) {
+                const b = document.createElement('div');
+                b.className = 'note-balloon';
+                b.innerHTML = `<strong>${key}</strong><br><small>${note.title || 'Sem título'}</small>`;
+                b.onclick = () => openNote(key, key);
+                container.appendChild(b);
+            }
+        });
+    }
+
+    function render() {
+        const grid = document.getElementById('monthsGrid');
+        grid.innerHTML = '';
+        const monthsNames = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+        let currentDate = state.startDate ? new Date(state.startDate) : null;
+        
+        initialBibleData.forEach((m, mIdx) => {
+            const card = document.createElement('div');
+            card.className = 'month-card';
+            let monthLabel = m.month;
+            if (currentDate) {
+                let tempDate = new Date(currentDate);
+                tempDate.setMonth(currentDate.getMonth() + mIdx);
+                monthLabel = monthsNames[tempDate.getMonth()];
+            }
+            card.innerHTML = `<h2 class="month-title">${monthLabel}</h2>`;
+            m.readings.forEach((r, i) => {
+                let dayLabel;
+                if (currentDate) {
+                    let dayDate = new Date(currentDate);
+                    let daysOffset = 0;
+                    for(let prevM = 0; prevM < mIdx; prevM++) daysOffset += initialBibleData[prevM].readings.length;
+                    dayDate.setDate(currentDate.getDate() + daysOffset + i);
+                    dayLabel = dayDate.getDate().toString().padStart(2, '0');
+                } else {
+                    dayLabel = (m.startDay + i).toString().padStart(2, '0');
+                }
+                const key = `${monthLabel}-${dayLabel}`;
+                const style = bookColors[r.split(' ')[0]] || { bg: '#fff', border: '#eee' };
+                card.innerHTML += `
+                    <div class="reading-item ${state.completed[key] ? 'completed' : ''}" style="background:${style.bg}; border-left-color:${style.border}">
+                        <input type="checkbox" ${state.completed[key] ? 'checked' : ''} onchange="state.completed['${key}'] = this.checked; saveState(); render();">
+                        <span class="day-num">${dayLabel}</span>
+                        <span class="reading-content">${r}</span>
+                        <button class="note-btn ${state.notes[key] ? 'has-note' : ''}" onclick="openNote('${key}', '${r}')">📝</button>
+                    </div>`;
+            });
+            grid.appendChild(card);
+        });
+        updateProgress();
+        renderBalloons();
+    }
+
+    render();
+    document.addEventListener('mousedown', (e) => { if (balloon && !balloon.contains(e.target)) balloon.style.display = 'none'; });
+</script>
+</body>
+</html>
